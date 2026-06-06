@@ -1,0 +1,39 @@
+[Unit]
+Description=AutoSSH SOCKS5 tunnel to Germany (local SOCKS port %i)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+# %i is the systemd instance name -> we use it as BOTH the local SOCKS port
+# and a unique tunnel id, so `autossh-socks@1080` listens on 127.0.0.1:1080, etc.
+User=tunnel-svc
+EnvironmentFile=/etc/ssh-tunnel/tunnel.env
+
+# -M 0  : disable autossh's own monitoring port; rely on SSH keepalives below
+Environment=AUTOSSH_GATETIME=0
+ExecStart=/usr/bin/autossh -M 0 -N \
+  -D 127.0.0.1:%i \
+  -i /etc/ssh-tunnel/id_ed25519 \
+  -o "UserKnownHostsFile=/etc/ssh-tunnel/known_hosts" \
+  -o "StrictHostKeyChecking=accept-new" \
+  -o "ServerAliveInterval=15" \
+  -o "ServerAliveCountMax=3" \
+  -o "ExitOnForwardFailure=yes" \
+  -o "TCPKeepAlive=yes" \
+  -o "Compression=no" \
+  -p ${GERMANY_SSH_PORT} \
+  ${GERMANY_SSH_USER}@${GERMANY_HOST}
+
+Restart=always
+RestartSec=5
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=
+
+[Install]
+WantedBy=multi-user.target

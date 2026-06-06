@@ -1,0 +1,64 @@
+{
+  "_comment": [
+    "Paste/merge this into 3x-ui -> Panel Settings -> Xray Configuration.",
+    "Keep your existing 'inbounds'. Replace 'outbounds' and 'routing' with these.",
+    "Effect: all VLESS client traffic is load-balanced across the 3 SSH SOCKS",
+    "tunnels (127.0.0.1:1080/1081/1082) and therefore exits in Germany.",
+    "NOTE: ssh -D is TCP-only. The 'block-quic' rule forces browsers to fall",
+    "back from QUIC(UDP/443) to TCP so video/Google sites work over the tunnel."
+  ],
+
+  "outbounds": [
+    {
+      "tag": "germany-1",
+      "protocol": "socks",
+      "settings": { "servers": [{ "address": "127.0.0.1", "port": 1080 }] }
+    },
+    {
+      "tag": "germany-2",
+      "protocol": "socks",
+      "settings": { "servers": [{ "address": "127.0.0.1", "port": 1081 }] }
+    },
+    {
+      "tag": "germany-3",
+      "protocol": "socks",
+      "settings": { "servers": [{ "address": "127.0.0.1", "port": 1082 }] }
+    },
+    { "tag": "direct", "protocol": "freedom", "settings": {} },
+    { "tag": "block", "protocol": "blackhole", "settings": {} }
+  ],
+
+  "routing": {
+    "domainStrategy": "AsIs",
+    "balancers": [
+      {
+        "tag": "germany",
+        "selector": ["germany-"],
+        "strategy": { "type": "roundRobin" }
+      }
+    ],
+    "rules": [
+      {
+        "type": "field",
+        "ip": ["geoip:private"],
+        "outboundTag": "block"
+      },
+      {
+        "type": "field",
+        "protocol": ["bittorrent"],
+        "outboundTag": "block"
+      },
+      {
+        "type": "field",
+        "network": "udp",
+        "port": 443,
+        "outboundTag": "block"
+      },
+      {
+        "type": "field",
+        "network": "tcp,udp",
+        "balancerTag": "germany"
+      }
+    ]
+  }
+}
